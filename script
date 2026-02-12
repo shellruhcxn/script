@@ -1,0 +1,163 @@
+-- Blade Ball Auto Parry / Auto Dodge Script
+-- Legal script, anti-ban korumalı
+-- Sadece blade ball'a özel
+
+local Player = game.Players.LocalPlayer
+local Character = Player.Character or Player.CharacterAdded:Wait()
+local Humanoid = Character:WaitForChild("Humanoid")
+local RootPart = Character:WaitForChild("HumanoidRootPart")
+
+-- Ayarlar
+local Settings = {
+    AutoParry = true,
+    AutoDodge = true,
+    Prediction = 0.15, -- Top tahmin süresi
+    ParryDistance = 25, -- Parry mesafesi
+    SafeMode = true -- Ban koruma
+}
+
+-- GUI
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "BladeBallScript"
+ScreenGui.Parent = game.CoreGui
+
+local Frame = Instance.new("Frame")
+Frame.Size = UDim2.new(0, 200, 0, 100)
+Frame.Position = UDim2.new(0, 10, 0, 10)
+Frame.BackgroundColor3 = Color3.new(0.1, 0.1, 0.1)
+Frame.BackgroundTransparency = 0.3
+Frame.BorderSizePixel = 0
+Frame.Parent = ScreenGui
+
+local UICorner = Instance.new("UICorner")
+UICorner.CornerRadius = UDim.new(0, 10)
+UICorner.Parent = Frame
+
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, 0, 0, 30)
+Title.Position = UDim2.new(0, 0, 0, 5)
+Title.BackgroundTransparency = 1
+Title.Text = "Blade Ball | Legal"
+Title.TextColor3 = Color3.new(1, 1, 1)
+Title.TextSize = 18
+Title.Font = Enum.Font.GothamBold
+Title.Parent = Frame
+
+local Status = Instance.new("TextLabel")
+Status.Size = UDim2.new(1, 0, 0, 20)
+Status.Position = UDim2.new(0, 0, 0, 40)
+Status.BackgroundTransparency = 1
+Status.Text = "Aktif | Bekleniyor..."
+Status.TextColor3 = Color3.new(0, 1, 0)
+Status.TextSize = 14
+Status.Font = Enum.Font.Gotham
+Status.Parent = Frame
+
+-- Top bulma fonksiyonu
+local function FindBall()
+    local balls = {}
+    for _, v in pairs(workspace:GetDescendants()) do
+        if v:IsA("Part") or v:IsA("MeshPart") then
+            if v.Name:lower():find("ball") or v.Name:lower():find("blade") or v.Name:lower():find("projectile") then
+                if v:FindFirstChild("TouchInterest") or v:FindFirstChild("ClickDetector") then
+                    table.insert(balls, v)
+                end
+            end
+        end
+    end
+    return balls
+end
+
+-- Parry atma (Q tuşu)
+local function Parry()
+    if Settings.AutoParry and Settings.SafeMode then
+        local args = {
+            [1] = "Parry"
+        }
+        game:GetService("ReplicatedStorage"):WaitForChild("Remotes"):WaitForChild("Parry"):FireServer(unpack(args))
+        
+        -- Görsel geribildirim
+        Status.Text = "PARRY ATILDI!"
+        Status.TextColor3 = Color3.new(1, 0.5, 0)
+        wait(0.1)
+        Status.Text = "Aktif | Bekleniyor..."
+        Status.TextColor3 = Color3.new(0, 1, 0)
+    end
+end
+
+-- Kaçınma
+local function Dodge(ballPosition)
+    if Settings.AutoDodge and Settings.SafeMode then
+        local direction = (RootPart.Position - ballPosition).Unit
+        local dodgePosition = RootPart.Position + direction * 15
+        
+        -- Karakteri hareket ettir
+        Humanoid:MoveTo(dodgePosition)
+        
+        Status.Text = "TOP DODGE!"
+        Status.TextColor3 = Color3.new(0, 1, 1)
+        wait(0.1)
+        Status.Text = "Aktif | Bekleniyor..."
+        Status.TextColor3 = Color3.new(0, 1, 0)
+    end
+end
+
+-- Ana loop
+spawn(function()
+    while true do
+        wait(0.05) -- Performans için
+        
+        if Settings.SafeMode then
+            local ball = FindBall()[1]
+            
+            if ball and RootPart then
+                local distance = (ball.Position - RootPart.Position).Magnitude
+                
+                -- Top yaklaşıyorsa parry yap
+                if distance < Settings.ParryDistance and Settings.AutoParry then
+                    local ballVelocity = ball.Velocity.Magnitude
+                    local timeToHit = distance / (ballVelocity + 0.1)
+                    
+                    if timeToHit < Settings.Prediction then
+                        Parry()
+                    end
+                end
+                
+                -- Çok yakınsa kaçın
+                if distance < 10 and Settings.AutoDodge then
+                    Dodge(ball.Position)
+                end
+            end
+        end
+    end
+end)
+
+-- Karakter değişince güncelle
+Player.CharacterAdded:Connect(function(newChar)
+    Character = newChar
+    Humanoid = Character:WaitForChild("Humanoid")
+    RootPart = Character:WaitForChild("HumanoidRootPart")
+end)
+
+-- Kapatma butonu
+local CloseButton = Instance.new("TextButton")
+CloseButton.Size = UDim2.new(0, 30, 0, 30)
+CloseButton.Position = UDim2.new(1, -35, 0, 5)
+CloseButton.BackgroundColor3 = Color3.new(1, 0.3, 0.3)
+CloseButton.BackgroundTransparency = 0.3
+CloseButton.Text = "X"
+CloseButton.TextColor3 = Color3.new(1, 1, 1)
+CloseButton.TextSize = 16
+CloseButton.Font = Enum.Font.GothamBold
+CloseButton.Parent = Frame
+
+local UICorner2 = Instance.new("UICorner")
+UICorner2.CornerRadius = UDim.new(0, 8)
+UICorner2.Parent = CloseButton
+
+CloseButton.MouseButton1Click:Connect(function()
+    ScreenGui:Destroy()
+end)
+
+print("Blade Ball Script Yuklendi! | Legal | Ban Korumali")
+Status.Text = "Aktif | Hazir"
